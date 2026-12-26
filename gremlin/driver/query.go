@@ -17,7 +17,7 @@ import (
 var errGremlinNotFound = errors.New("E0903: there are no results left")
 
 func isGremlinNotFoundErr(err error) bool {
-	return err.Error() == errGremlinNotFound.Error()
+	return errors.Is(err, errGremlinNotFound)
 }
 
 type RangeCondition struct {
@@ -521,7 +521,7 @@ func (q *Query[T]) Take() (T, error) {
 		query = ToMapTraversal(query, q.subTraversals, true)
 	}
 	q.db.logTraversal(query)
-	result, err := query.Next()
+	result, err := nextResult(query)
 	if err != nil {
 		if isGremlinNotFoundErr(err) {
 			return v, gsmtypes.ErrNotFound
@@ -548,12 +548,10 @@ func (q *Query[T]) Count() (int, error) {
 	}
 	query := q.BuildQuery().Count()
 	q.db.logTraversal(query)
-	result, defaultVal, err := nextWithDefaultValue(query, 0)
+	// The count step always gives one result, so no result is an error too.
+	result, err := nextResult(query)
 	if err != nil {
-		return 0, err
-	}
-	if result == nil {
-		return defaultVal, nil
+		return 0, fmt.Errorf("query count: %w", err)
 	}
 	num, err := result.GetInt()
 	if err != nil {
@@ -586,7 +584,7 @@ func (q *Query[T]) ID(id any) (T, error) {
 	}
 	query = ToMapTraversal(query, q.subTraversals, true)
 	q.db.logTraversal(query)
-	result, err := query.Next()
+	result, err := nextResult(query)
 	if err != nil {
 		if isGremlinNotFoundErr(err) {
 			return v, gsmtypes.ErrNotFound

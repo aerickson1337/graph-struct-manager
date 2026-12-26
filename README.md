@@ -1436,7 +1436,7 @@ user, err := driver.Model[TestVertex](db).
     Where("id", comparator.EQ, nonExistentId).
     Take()
 if err != nil {
-    if err.Error() == "no more results" {
+    if errors.Is(err, gsmtypes.ErrNotFound) {
         // Handle not found case
         fmt.Println("User not found")
     } else {
@@ -1506,7 +1506,7 @@ if err != nil {
 // Find vertex by numeric ID
 vertex, err := driver.Model[TestVertex](db).ID(12345)
 if err != nil {
-    if err.Error() == "no more results" {
+    if errors.Is(err, gsmtypes.ErrNotFound) {
         fmt.Println("Vertex not found")
     } else {
         return err
@@ -1808,6 +1808,10 @@ func advancedQueries(db *driver.GremlinDriver) {
 
 ### Error Handling Patterns
 
+`Take` and `ID` return `gsmtypes.ErrNotFound` only when the query ran and found nothing. When the
+server rejects a query, all methods return the server error. An example is an ID in a format that
+the database does not accept: that is a server error, not `ErrNotFound`.
+
 ```go
 func handleQueryErrors(db *driver.GremlinDriver) {
     // Handle "not found" gracefully
@@ -1816,7 +1820,7 @@ func handleQueryErrors(db *driver.GremlinDriver) {
         Take()
 
     if err != nil {
-        if strings.Contains(err.Error(), "no more results") {
+        if errors.Is(err, gsmtypes.ErrNotFound) {
             fmt.Println("User not found")
             // Handle not found case
             return
